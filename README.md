@@ -8,11 +8,12 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.4.2 — playable shareware Episode 1 with digitized sound
+**Status:** v0.4.3 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
-configuration tool, `tools/test_levels.py` to verify all nine Episode 1
-levels, and a GitHub Actions workflow that builds and runs those tests on
-every push.
+configuration tool, headless tests for all nine Episode 1 levels
+(`tools/test_levels.py`) and the setup tool round-trip
+(`tools/test_setup.py`), and a GitHub Actions workflow that builds and runs
+those tests on every push.
 
 ## Screenshots
 
@@ -224,10 +225,15 @@ checks the rendered frame and that walking moves the player.  Run it from the
 repository root after building (`make test` or `python3 tools/test_levels.py`,
 ~3 minutes).
 
+`tools/test_setup.py` checks the standalone `hocus-setup` tool headlessly: it
+drives Select Controller, turns Joystick/Gamepad on, returns to the main menu,
+picks Save Settings & Exit, and verifies the written 990-byte `HOCUS.SAV` has
+`controlMode == 1` and the captured menu frame is not blank.
+
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
-and test on every push and pull request against `ubuntu-latest`, installing
-the SDL2 runtime and uploading the nine level screenshots as a build artifact.
-Locally, `make test` builds the game first if needed.
+and both tests on every push and pull request against `ubuntu-latest`,
+installing the SDL2 runtime and uploading the level and setup screenshots as
+a build artifact.  Locally, `make test` builds both binaries first if needed.
 
 ## How the port is put together
 

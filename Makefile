@@ -52,8 +52,9 @@ platform/%.o: platform/%.c
 clean:
 	rm -f $(OBJ) SETUP.o $(SETUP_PLAT) hocus-pocus hocus-setup
 
-# Headless check: load, render and move in each Episode 1 level (~3 minutes).
-test: hocus-pocus
+# Headless checks: all nine Episode 1 levels (~3 min) and hocus-setup save round-trip.
+test: all
 	python3 tools/test_levels.py
+	python3 tools/test_setup.py
 
 .PHONY: all clean test

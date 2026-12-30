@@ -1,8 +1,6 @@
 /*
- * Apogee Sound System stubs and the 140 Hz PC timer for the Hocus Pocus port.
- *
- * Audio is silent for now: all FX/MUSIC entry points report success so the
- * game's configuration path selects digitized sound and carries on.
+ * 140 Hz PC timer for the Hocus Pocus port.  The Apogee Sound System
+ * FX and MUSIC entry points live in platform/audio.c.
  */
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -12,87 +10,6 @@
 #include <pthread.h>
 
 #include "ASS.H"
-
-/* ------------------------------------------------------------------ */
-/* Audio stubs                                                         */
-/* ------------------------------------------------------------------ */
-
-int FX_PlayVOC(void *data, int b, int c, int priority)
-{
-	(void)data; (void)b; (void)c; (void)priority;
-	return 0;
-}
-
-int FX_SetupCard(int card, fx_device *device)
-{
-	(void)card;
-	if (device)
-		memset(device, 0, sizeof(*device));
-	return 0;
-}
-
-char *FX_ErrorString(int err)
-{
-	(void)err;
-	return "";
-}
-
-int FX_Init(int SoundCard, int numvoices, int samplebits)
-{
-	(void)SoundCard; (void)numvoices; (void)samplebits;
-	return 0;
-}
-
-int FX_SetVolume(int vol)
-{
-	(void)vol;
-	return 0;
-}
-
-int FX_Shutdown(void)
-{
-	return 0;
-}
-
-int FX_ConvertVOC(void *snd)
-{
-	(void)snd;
-	return 0;
-}
-
-int MUSIC_Init(int card, int port)
-{
-	(void)card; (void)port;
-	return 0;
-}
-
-char *MUSIC_ErrorString(int err)
-{
-	(void)err;
-	return "";
-}
-
-int MUSIC_SetVolume(int vol)
-{
-	(void)vol;
-	return 0;
-}
-
-int MUSIC_PlaySong(void *buffer, int loopflag)
-{
-	(void)buffer; (void)loopflag;
-	return 0;
-}
-
-int MUSIC_StopSong(void)
-{
-	return 0;
-}
-
-int MUSIC_Shutdown(void)
-{
-	return 0;
-}
 
 /* ------------------------------------------------------------------ */
 /* Task scheduler (TS_*): real-time 140 Hz timer thread                */

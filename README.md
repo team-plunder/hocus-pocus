@@ -6,8 +6,8 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.1.0 — playable shareware Episode 1.  Rendering, input and game
-logic work; audio is silent (stubbed) in this release.
+**Status:** v0.2.0 — playable shareware Episode 1 with digitized sound effects
+and MIDI music.
 
 ## Screenshots
 
@@ -29,18 +29,46 @@ logic work; audio is silent (stubbed) in this release.
   layout), player movement, jumping, firing, HUD, wizard message boxes.
 - Keyboard input via an emulated BIOS int 9 handler and ASCII keyboard queue.
 - 140 Hz PC timer thread driving the original frame pacing and gameplay ticks.
+- Digitized sound effects and music from the original `HOCUS.DAT` chunks, mixed
+  through SDL2 audio (see **Audio** below).
 - Headless scripted test harness with PPM screenshots.
 
 ## Not yet implemented
 
-- **Audio** — FX/MUSIC calls are silent stubs.  The game runs with sound
-  enabled in `HOCUS.SAV` without error, but no sound or music is produced.
 - Joystick/gamepad input (reported as centered/idle).
 - The DOS `SETUP.EXE` configuration tool (use the in-game options menu, which
   writes `HOCUS.SAV`).
 - Full-episode playthrough testing: v0.1.0 has been verified through startup,
   menus, New Game → Episode 1 → skill select, first-level rendering, walking,
   jumping, firing and the text-mode exit screen.
+
+## Audio
+
+The port replaces the Apogee Sound System with `platform/audio.c`, a small
+self-contained SDL2 mixer.  It decodes the original data straight from the
+buffers the game loads from `HOCUS.DAT`:
+
+- **Sound effects:** Creative Voice File (`.VOC`) chunks — 8-bit unsigned PCM
+  block type 1/2 and 16-bit PCM block type 9 — resampled to 44.1 kHz and mixed
+  with up to 16 polyphonic voices, per-call gain and the game's priority
+  scheme.
+- **Music:** Standard MIDI File chunks (the `FANFARE` and `MUSIC01`–`MUSIC10`
+  tracks) are parsed and rendered offline to 44.1 kHz mono PCM with a compact
+  General-MIDI-flavoured software synth (per-family waveforms and envelopes,
+  volume/pitch-bend/program change, channel-10 drums), then looped or played
+  once.  Track changes are rendered in well under a second.
+- **No device / `noAudio`:** if SDL cannot open an audio device the calls become
+  no-ops and the game keeps running silently.
+
+The synthesis is intentionally lightweight rather than an exact OPL/Gravis or
+General MIDI reproduction, and only the digitized `VOC` chunks are used — the
+PC-speaker `SOUNDxx_SFX` data and Gravis Ultrasound patches in `HOCUS.DAT` are
+not interpreted.
+
+Set `HOCUS_AUDIO_DEBUG=1` to log device setup, MIDI render statistics and FX
+decodes to stderr.  For a headless smoke test use `SDL_AUDIODRIVER=dummy`
+(or `disk` with `SDL_DISKAUDIOFILE=/tmp/out.raw` to capture the 44.1 kHz mono
+S16 output).
 
 ## Building
 
@@ -101,6 +129,7 @@ default (no window, no X display required).
 | `HOCUS_FAST=1` | Skip fixed `WaitMilliSecs`/`SleepMilliSecs` delays (intro, hints). Fades and gameplay pacing still use the emulated 70 Hz retrace clock. |
 | `HOCUS_SCRIPT=<file>` | Run timed scripted input/Screenshot events. |
 | `HOCUS_DEBUG=1` | Log script events, ISR scancodes and framebuffer diagnostics to stderr. |
+| `HOCUS_AUDIO_DEBUG=1` | Log audio device setup, MIDI renders and FX decodes to stderr. |
 
 Script format — one event per line, time in milliseconds since startup:
 
@@ -138,8 +167,10 @@ HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
   VGA text renderer (8×16 font from `platform/vga_font8x16.h`), retrace clock.
 - `platform/doscompat.c` — BIOS/DOS shims, keyboard queues and int 9 dispatch,
   memory/string helpers, port I/O.
-- `platform/ass.c` — Apogee Sound System silent stubs and the 140 Hz PC timer
-  thread (`TS_*` API).
+- `platform/ass.c` — 140 Hz PC timer thread (`TS_*` API).
+- `platform/audio.c` — Apogee Sound System API (`FX_*`/`MUSIC_*`) backed by a
+  self-contained SDL2 mixer: VOC decoder, MIDI parser, software synth and
+  offline MIDI renderer.
 - `platform/include/` — uppercase DOS-era header shims so the original
   `#include <DOS.H>`-style includes resolve to the compatibility layer.
 - `shareware/` — the 14 unmodified Hocus Pocus shareware Episode 1 files
@@ -166,7 +197,7 @@ HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
   font `Lat15-VGA16`, distributed under GPL-2.0 with the font embedding
   exception; attribution is included in the file header.
 - **Apogee Sound System API:** interface from the reconstructed source; this
-  port supplies silent stubs only.
+  port supplies its own SDL2 mixer implementation in `platform/audio.c`.
 
 Hocus Pocus, Apogee and the Apogee comet logo are trademarks of their
 respective owners.  This is an unofficial source port of the freely

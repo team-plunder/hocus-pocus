@@ -1,15 +1,18 @@
 # Hocus Pocus — SDL2 / C11 port
 
+[![CI](https://github.com/team-plunder/hocus-pocus/actions/workflows/ci.yml/badge.svg)](https://github.com/team-plunder/hocus-pocus/actions/workflows/ci.yml)
+
 A native Linux port of **Hocus Pocus** (Apogee Software, 1994), built from the
 K1n9_Duk3 source reconstruction.  Team Plunder's port replaces the DOS/Borland
 runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.4.1 — playable shareware Episode 1 with digitized sound
+**Status:** v0.4.2 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
-configuration tool and `tools/test_levels.py` to verify all nine Episode 1
-levels.
+configuration tool, `tools/test_levels.py` to verify all nine Episode 1
+levels, and a GitHub Actions workflow that builds and runs those tests on
+every push.
 
 ## Screenshots
 
@@ -218,7 +221,13 @@ HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
 save-slot format: for each of the nine Episode 1 levels it writes a temporary
 `HOCUS.SAV` restore slot, picks Main menu → Restore an old game → slot 1, and
 checks the rendered frame and that walking moves the player.  Run it from the
-repository root after building (`python3 tools/test_levels.py`, ~3 minutes).
+repository root after building (`make test` or `python3 tools/test_levels.py`,
+~3 minutes).
+
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
+and test on every push and pull request against `ubuntu-latest`, installing
+the SDL2 runtime and uploading the nine level screenshots as a build artifact.
+Locally, `make test` builds the game first if needed.
 
 ## How the port is put together
 

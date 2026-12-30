@@ -8,12 +8,13 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.4.3 — playable shareware Episode 1 with digitized sound
+**Status:** v0.5.0 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
-configuration tool, headless tests for all nine Episode 1 levels
-(`tools/test_levels.py`) and the setup tool round-trip
-(`tools/test_setup.py`), and a GitHub Actions workflow that builds and runs
-those tests on every push.
+configuration tool, level progression through the Episode 1 finale and
+high-score entry, and headless tests for all nine levels
+(`tools/test_levels.py`), the setup tool round-trip (`tools/test_setup.py`),
+and the full level 1→9 → finale → high-score path (`tools/test_finale.py`),
+all run by a GitHub Actions workflow on every push.
 
 ## Screenshots
 
@@ -45,15 +46,24 @@ those tests on every push.
   selection, save or abort — writes `HOCUS.SAV`.
 - Headless scripted test harness with PPM screenshots.
 
+- Level completion, the intermission results screen, `WarpScreen`, both
+  Episode 1 finale text pages, the high-score check and name entry, and the
+  `HOCUS.SAV` high-score save.  v0.5.0 fixes a crash at level completion: the
+  reconstructed `GameLoop` exit called `fclose()` on a never-opened `FILE *`.
+- Headless progression test (`tools/test_finale.py`): runs all nine levels to
+  the finale and back to the main menu, using the `HOCUS_TEST_COLLECT=1` test
+  hook to complete each level on its first tick.
+
 ## Not yet implemented
 
-- A full level 1→9 playthrough in a single session: releases up to v0.4.0 have
-  been verified through startup, menus, New Game → Episode 1 → skill select,
-  first-level rendering, walking, jumping, firing, joystick
-  navigation/movement/fire, `hocus-setup` config round-trips and the
-  text-mode exit screen.  `tools/test_levels.py` loads every Episode 1 level
-  through the in-game Restore menu and checks each renders and accepts
-  movement.
+- A scripted hands-free playthrough that collects every crystal through normal
+  player input (movement, jumps, firing) in a single session.  Releases through
+  v0.5.0 have been verified through startup, menus, New Game → Episode 1 →
+  skill select, first-level rendering, walking, jumping, firing, joystick
+  navigation/movement/fire, `hocus-setup` config round-trips, the text-mode
+  exit screen, every level loaded individually through the in-game Restore
+  menu (`tools/test_levels.py`), and full level progression via the
+  `HOCUS_TEST_COLLECT` hook (`tools/test_finale.py`).
 
 ## Audio
 
@@ -186,6 +196,7 @@ default (no window, no X display required).
 | `HOCUS_SCRIPT=<file>` | Run timed scripted input/Screenshot events. |
 | `HOCUS_DEBUG=1` | Log script events, ISR scancodes and framebuffer diagnostics to stderr. |
 | `HOCUS_AUDIO_DEBUG=1` | Log audio device setup, MIDI renders and FX decodes to stderr. |
+| `HOCUS_TEST_COLLECT=1` | Test hook: marks all crystals collected on each tick so the level-complete path runs; used by `tools/test_finale.py`. |
 
 Script format — one event per line, time in milliseconds since startup:
 
@@ -230,10 +241,17 @@ drives Select Controller, turns Joystick/Gamepad on, returns to the main menu,
 picks Save Settings & Exit, and verifies the written 990-byte `HOCUS.SAV` has
 `controlMode == 1` and the captured menu frame is not blank.
 
+`tools/test_finale.py` runs Episode 1 from the first level through the
+intermission screens, `WarpScreen`, both finale text pages and high-score
+entry back to the main menu (~110 s).  With `HOCUS_TEST_COLLECT=1` each level
+completes on its first tick, so the test exercises the real level-transition,
+finale and high-score code without playing the levels.  It logs the three
+key frames and checks the saved high-score table entry.
+
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
-and both tests on every push and pull request against `ubuntu-latest`,
-installing the SDL2 runtime and uploading the level and setup screenshots as
-a build artifact.  Locally, `make test` builds both binaries first if needed.
+and all three tests on every push and pull request against `ubuntu-latest`,
+installing the SDL2 runtime and uploading the screenshots as a build artifact.
+Locally, `make test` builds both binaries first if needed.
 
 ## How the port is put together
 

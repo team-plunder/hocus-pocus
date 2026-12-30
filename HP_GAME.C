@@ -3085,9 +3085,12 @@ Sint16 GameLoop(Sint16 demoMode, Uint16 isNewGame)
 	Sint16 x, y, pixindex, result, helpindex;
 	Uint8 levelEnded, delaytime, tiletick, jumpEnded, wasFalling;
 	Sint32 lastTickCount;
+	Sint16 testCollectAll;
 	
 	result = 0;
 	delaytime = 0;
+	// test harness hook: HOCUS_TEST_COLLECT=1 completes the current level on its first tick
+	testCollectAll = getenv("HOCUS_TEST_COLLECT") != NULL;
 	
 restart:
 
@@ -3407,6 +3410,8 @@ restart:
 				PlaySound(SND_EXPLODE);
 			}
 		}
+		if (testCollectAll)
+			crystalsCollected = crystalsTotal;
 		if (crystalsTotal == crystalsCollected && !levelDoneCountdown)
 		{
 			levelDoneCountdown = 90;
@@ -4535,6 +4540,7 @@ restart:
 	{
 		goto restart;
 	}
-	fclose(_unknown_fp);	//useless - the variable is not used anywhere else
+	if (_unknown_fp)	//never opened by the port; reading from a NULL FILE would crash
+		fclose(_unknown_fp);
 	return result;
 }

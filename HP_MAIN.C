@@ -542,8 +542,10 @@ play_loop:
 play_loop_check:
 						if (gameResult == 1)
 						{
+							if (getenv("HOCUS_DEBUG")) fprintf(stderr, "level complete: episode=%d level=%d score=%d\n", episode, level, score);
 							if (level == 8)
 							{
+								if (getenv("HOCUS_DEBUG")) fprintf(stderr, "finale start\n");
 								WarpScreen();
 								if (episode == 0)
 									Finale1();
@@ -556,6 +558,7 @@ play_loop_check:
 									Finale4();
 #endif
 								i = CheckHighscore(episode, score);
+								if (getenv("HOCUS_DEBUG")) fprintf(stderr, "highscore check: pos=%d score=%d\n", i, score);
 								if (i)
 									EnterHighscore(episode, i-1);
 							}

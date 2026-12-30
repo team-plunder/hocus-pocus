@@ -301,7 +301,9 @@ void plat_text_render(uint8_t *rgb)
 			unsigned ch = vg_text[off];
 			unsigned attr = vg_text[off + 1];
 			unsigned fg = attr & 0x0F, bg = (attr >> 4) & 0x0F;
-			unsigned bits = vga_font8x16[ch][gy];
+			/* 16-row font squeezed into 8 scanlines: OR each row pair so
+			 * thin strokes and box-drawing seams on odd rows survive. */
+			unsigned bits = vga_font8x16[ch][gy] | vga_font8x16[ch][gy + 1];
 			int on = (bits >> (7 - gx)) & 1;
 			const uint8_t *c = ega_palette[on ? fg : bg];
 			line[x * 3 + 0] = c[0];

@@ -6,8 +6,9 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.3.0 — playable shareware Episode 1 with digitized sound
-effects, MIDI music and joystick/gamepad input.
+**Status:** v0.4.0 — playable shareware Episode 1 with digitized sound
+effects, MIDI music, joystick/gamepad input and the ported `hocus-setup`
+configuration tool.
 
 ## Screenshots
 
@@ -16,14 +17,15 @@ effects, MIDI music and joystick/gamepad input.
 | ![Title](screenshots/title.png) | ![Main menu](screenshots/main_menu.png) |
 | ![Episode select](screenshots/episode_select.png) | ![Gameplay](screenshots/gameplay_message.png) |
 | ![Jumping](screenshots/gameplay_jump.png) | ![Firing](screenshots/gameplay_fire.png) |
-| ![Quit screen](screenshots/quit_screen.png) | |
+| ![Quit screen](screenshots/quit_screen.png) | ![Setup tool](screenshots/setup.png) |
 
 ## What works
 
 - 320×200 256-colour Mode X display emulation (four planes, latches, write
   modes 0/1, plane mask, CRTC page flipping, palette DAC) rendered through
   SDL2, or headlessly for scripted tests.
-- 80×25 VGA text mode for the DOS exit screen and error messages.
+- 80×25 VGA text mode for the DOS exit screen, error messages and the
+  standalone `hocus-setup` configuration tool.
 - Title screen, Apogee intro, main menu, new-game episode and skill menus.
 - Gameplay: level rendering (tiles + backdrop using the original two-page
   layout), player movement, jumping, firing, HUD, wizard message boxes.
@@ -33,16 +35,17 @@ effects, MIDI music and joystick/gamepad input.
 - 140 Hz PC timer thread driving the original frame pacing and gameplay ticks.
 - Digitized sound effects and music from the original `HOCUS.DAT` chunks, mixed
   through SDL2 audio (see **Audio** below).
+- Standalone `hocus-setup` configuration tool (the original `SETUP.C`):
+  music card / MIDI port, sound FX card / voices / mixing quality, controller
+  selection, save or abort — writes `HOCUS.SAV`.
 - Headless scripted test harness with PPM screenshots.
 
 ## Not yet implemented
 
-- The DOS `SETUP.EXE` configuration tool (use the in-game options menu, which
-  writes `HOCUS.SAV`).
-- Full-episode playthrough testing: releases up to v0.3.0 have been verified
+- Full-episode playthrough testing: releases up to v0.4.0 have been verified
   through startup, menus, New Game → Episode 1 → skill select, first-level
-  rendering, walking, jumping, firing, joystick navigation/movement/fire and
-  the text-mode exit screen.
+  rendering, walking, jumping, firing, joystick navigation/movement/fire,
+  `hocus-setup` config round-trips and the text-mode exit screen.
 
 ## Audio
 
@@ -104,7 +107,9 @@ library (`libSDL2-2.0.so.0`).  SDL2 headers are bundled under
 make -j$(nproc)
 ```
 
-The Makefile uses `pkg-config sdl2` when available, otherwise the bundled SDL2
+This builds both `hocus-pocus` and `hocus-setup`; use `make hocus-pocus` or
+`make hocus-setup` for one of them.  The Makefile uses `pkg-config sdl2` when
+available, otherwise the bundled SDL2
 2.30.10 headers and the plain `libSDL2-2.0.so.0` runtime.  Override if needed:
 
 ```sh
@@ -126,6 +131,25 @@ cd shareware
 `HOCUS.DAT` is opened read/write by the original code path; `HOCUS.SAV` holds
 key bindings, volumes and save slots and is written by the options menu and
 high-score screens.
+
+The `hocus-setup` configuration tool is built alongside the game.  Put it in a
+writable copy of the `shareware/` directory and run it:
+
+```sh
+cp hocus-setup shareware/
+cd shareware
+HOCUS_WINDOW=1 ./hocus-setup
+```
+
+It shows the original 80×25 text-mode setup UI (music card and MIDI port,
+sound FX card, voices and mixing quality, controller, save/abort); use the
+arrow keys, Enter and Esc.  Without `HOCUS_WINDOW=1` it runs headlessly and can
+be driven by the script harness, which is useful for automated config tests.
+`hocus-setup` writes `HOCUS.SAV` (or `$APOGEECD/HOCUS.SAV` when `APOGEECD` is
+set) in the same 990-byte format as the game.  Most hardware choices are
+recorded for compatibility; the port's audio mixer and SDL2 joystick backend
+handle playback/input themselves, while controller/joystick selection and
+volumes take effect in-game.
 
 ## Controls (default `HOCUS.SAV` bindings)
 
@@ -199,6 +223,13 @@ HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
   VGA text renderer (8×16 font from `platform/vga_font8x16.h`), retrace clock.
 - `platform/joystick.c`, `platform/joystick.h` — SDL2 GameController/joystick
   backend, hotplug rescan, deadzone handling and the scripted virtual pad.
+- `SETUP.C`, `platform/setup_main.c` — the original DOS setup tool compiled
+  against the same platform layer as `hocus-setup` (entry point renamed so
+  `setup_main.c` can initialise the platform first).  `ReadJoystick()` uses the
+  SDL backend instead of inline x86 assembly.
+- Text-mode rendering squeezes the 16-row VGA font into the 320×200 output by
+  OR-ing row pairs, keeping thin strokes and box-drawing seams intact; the
+  scancode-to-ASCII table includes Esc for tools that read `getch()` directly.
 - `platform/doscompat.c` — BIOS/DOS shims, keyboard queues and int 9 dispatch,
   memory/string helpers, port I/O.
 - `platform/ass.c` — 140 Hz PC timer thread (`TS_*` API).

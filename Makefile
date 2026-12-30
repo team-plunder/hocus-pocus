@@ -28,18 +28,28 @@ CORE_SRC := HP_FILES.C HP_GRAPH.C HP_GAME.C HP_INTRO.C HP_LEVEL.C \
 PLAT_SRC := platform/vga.c platform/doscompat.c platform/sdldisp.c platform/ass.c platform/audio.c platform/joystick.c
 OBJ := $(CORE_SRC:.C=.o) $(PLAT_SRC:.c=.o)
 
-all: hocus-pocus
+SETUP_PLAT := platform/setup_main.o platform/vga.o platform/doscompat.o \
+              platform/sdldisp.o platform/joystick.o
+
+all: hocus-pocus hocus-setup
 
 hocus-pocus: $(OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
+hocus-setup: SETUP.o $(SETUP_PLAT)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ SETUP.o $(SETUP_PLAT) $(LDLIBS)
+
 %.o: %.C
 	$(CC) $(CFLAGS) -x c -c -o $@ $<
+
+# The setup tool's original main() is renamed so setup_main.c owns the entry point.
+SETUP.o: SETUP.C
+	$(CC) $(CFLAGS) -Dmain=setup_main -x c -c -o $@ $<
 
 platform/%.o: platform/%.c
 	$(CC) $(CFLAGS) -x c -c -o $@ $<
 
 clean:
-	rm -f $(OBJ) hocus-pocus
+	rm -f $(OBJ) SETUP.o $(SETUP_PLAT) hocus-pocus hocus-setup
 
 .PHONY: all clean

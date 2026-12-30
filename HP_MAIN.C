@@ -410,8 +410,9 @@ int main (int argc, char **argv)
 		strcpy(configPath, "");
 	else
 		strcpy(configPath, getenv(CONFIG_ENV));
-	if (strlen(configPath) && configPath[strlen(configPath)-1] != '\\')
-		strcat(configPath, "\\");
+	if (strlen(configPath) && configPath[strlen(configPath)-1] != '/'
+		&& configPath[strlen(configPath)-1] != '\\')
+		strcat(configPath, "/");
 	strcat (configPath, CONFIG_FILE);
 	if (!ReadFromFile(configPath, &config))
 	{

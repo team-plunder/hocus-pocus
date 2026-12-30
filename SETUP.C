@@ -27,6 +27,7 @@
 
 #include "HP_DEFS.H"
 #include "ASS.H"
+#include "joystick.h"
 
 typedef struct {
 	char *title;
@@ -191,68 +192,12 @@ char dummy2[14];
 
 void ReadJoystick(void)	//never really used
 {
-	Uint8 portval, x, y;
-	
+	PlatJoyState st;
+
+	plat_joy_state(&st);
+	joyBtn1Down = st.b1;
+	joyBtn2Down = st.b2;
 	joyX = joyY = 0;
-
-	asm	pushf;
-	asm	cli;
-#if 1
-	asm	mov	dx, JOY_PORT;
-	asm	mov	al, 0;
-	asm	out	dx, al;
-	asm	in 	al, dx;
-	asm	mov	portval, al;
-#else
-	outp(JOY_PORT, 0);
-	portval = inp(JOY_PORT);
-#endif
-
-	if (portval & 0x10)
-	{
-		joyBtn1Down = 0;
-	}
-	else
-	{
-		joyBtn1Down = 1;
-	}
-	if (portval & 0x20)
-	{
-		joyBtn2Down = 0;
-	}
-	else
-	{
-		joyBtn2Down = 1;
-	}
-
-	do {
-#if 1
-		asm	in 	al, dx;
-		asm	mov	portval, al;
-#else
-		portval = inp(JOY_PORT);
-#endif
-		if (portval & 1)
-		{
-			x = 1;
-			joyX++;
-		}
-		else
-		{
-			x = 0;
-		}
-		if (portval & 2)
-		{
-			y = 1;
-			joyY++; 
-		}
-		else
-		{
-			y = 0;
-		}
-	} while (x || y);	//BUG: this loop is endless if no joystick is present!
-
-	asm	popf;
 }
 
 void TestJoystick(void)	//never used!
@@ -763,8 +708,9 @@ void main(void)
 {
 	strcpy(configPath, "");	//useless call
 	strcpy(configPath, (!getenv(CONFIG_ENV)? "" : getenv(CONFIG_ENV)));
-	if (strlen(configPath) && configPath[strlen(configPath)-1] != '\\')
-		strcat(configPath, "\\");
+	if (strlen(configPath) && configPath[strlen(configPath)-1] != '/'
+		&& configPath[strlen(configPath)-1] != '\\')
+		strcat(configPath, "/");
 	strcat (configPath, CONFIG_FILE);
 
 	LoadConfig();

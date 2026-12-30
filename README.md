@@ -9,6 +9,15 @@ unmodified.
 **Status:** v0.1.0 — playable shareware Episode 1.  Rendering, input and game
 logic work; audio is silent (stubbed) in this release.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Title](screenshots/title.png) | ![Main menu](screenshots/main_menu.png) |
+| ![Episode select](screenshots/episode_select.png) | ![Gameplay](screenshots/gameplay_message.png) |
+| ![Jumping](screenshots/gameplay_jump.png) | ![Firing](screenshots/gameplay_fire.png) |
+| ![Quit screen](screenshots/quit_screen.png) | |
+
 ## What works
 
 - 320×200 256-colour Mode X display emulation (four planes, latches, write

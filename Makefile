@@ -25,7 +25,7 @@ LDLIBS += $(SDL2_LIBS) -lpthread -lm
 
 CORE_SRC := HP_FILES.C HP_GRAPH.C HP_GAME.C HP_INTRO.C HP_LEVEL.C \
             HP_MAIN.C HP_MENU.C HP_SOUND.C HP_SYS.C HP_DRAW.C
-PLAT_SRC := platform/vga.c platform/doscompat.c platform/sdldisp.c platform/ass.c platform/audio.c
+PLAT_SRC := platform/vga.c platform/doscompat.c platform/sdldisp.c platform/ass.c platform/audio.c platform/joystick.c
 OBJ := $(CORE_SRC:.C=.o) $(PLAT_SRC:.c=.o)
 
 all: hocus-pocus

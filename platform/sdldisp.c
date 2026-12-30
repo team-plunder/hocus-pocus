@@ -10,6 +10,9 @@
  *     <t> key <name> [hold_ms]     press and release
  *     <t> keydown <name>
  *     <t> keyup <name>
+ *     <t> joy x <v>                left stick X, -1..1
+ *     <t> joy y <v>                left stick Y, -1 (up) .. 1 (down)
+ *     <t> joy b1 <0|1>             gamepad buttons A/B/X/Y
  *     <t> shot <path.ppm>
  *     <t> quit
  */
@@ -23,6 +26,7 @@
 
 #include "hp_dos.h"
 #include "plat_internal.h"
+#include "joystick.h"
 #include "vga_font8x16.h"
 
 #ifdef HOCUS_HAVE_SDL
@@ -60,7 +64,7 @@ int plat_fast_mode(void)
 /* Script harness                                                      */
 /* ------------------------------------------------------------------ */
 
-enum { EV_KEY, EV_SHOT, EV_QUIT };
+enum { EV_KEY, EV_SHOT, EV_QUIT, EV_JOY };
 
 typedef struct {
 	double t;
@@ -155,6 +159,25 @@ static void load_script(const char *path)
 			events[num_events].type = EV_SHOT;
 			if (n >= 3)
 				snprintf(events[num_events].path, sizeof(events[num_events].path), "%s", arg1);
+		} else if (!strcmp(cmd, "joy")) {
+			if (n < 4)
+				continue;
+			if (!strcmp(arg1, "x"))
+				events[num_events].code = 0;
+			else if (!strcmp(arg1, "y"))
+				events[num_events].code = 1;
+			else if (!strcmp(arg1, "b1"))
+				events[num_events].code = 2;
+			else if (!strcmp(arg1, "b2"))
+				events[num_events].code = 3;
+			else if (!strcmp(arg1, "b3"))
+				events[num_events].code = 4;
+			else if (!strcmp(arg1, "b4"))
+				events[num_events].code = 5;
+			else
+				continue;
+			events[num_events].type = EV_JOY;
+			events[num_events].dur = atof(arg2);
 		} else if (!strcmp(cmd, "key") || !strcmp(cmd, "keydown") || !strcmp(cmd, "keyup")) {
 			if (n < 3)
 				continue;
@@ -308,6 +331,7 @@ static void sdl_present(const uint8_t *rgb)
 
 void plat_shutdown(void)
 {
+	plat_joy_shutdown();
 #ifdef HOCUS_HAVE_SDL
 	if (sdl_video_ok) {
 		if (sdl_texture) SDL_DestroyTexture(sdl_texture);
@@ -336,6 +360,7 @@ void plat_init(void)
 		load_script(script);
 
 	window_wanted = getenv("HOCUS_WINDOW") != NULL && !strcmp(getenv("HOCUS_WINDOW"), "1");
+	plat_joy_init();
 #ifdef HOCUS_HAVE_SDL
 	if (window_wanted) {
 		if (SDL_Init(SDL_INIT_VIDEO) == 0) {
@@ -396,6 +421,17 @@ static void run_due_events(double now)
 					num_pending_up++;
 				}
 			}
+		} else if (e->type == EV_JOY) {
+			if (plat_joy_script_attach() == 0) {
+				if (e->code <= 1) {
+					double v = e->dur;
+					if (v < -1.0) v = -1.0;
+					if (v > 1.0) v = 1.0;
+					plat_joy_script_axis(e->code, (int)(v * 32767.0));
+				} else {
+					plat_joy_script_button(e->code - 2, e->dur != 0.0);
+				}
+			}
 		} else if (e->type == EV_SHOT) {
 			if (!vg_save_ppm(e->path))
 				fprintf(stderr, "script: cannot write %s\n", e->path);
@@ -445,6 +481,7 @@ void plat_pump(void)
 	ns = plat_now_ns();
 	now = (double)(ns - start_ns) / 1e6;
 	run_due_events(now);
+	plat_joy_poll();
 
 	/* Deliver queued hardware scancodes to the installed int 9 handler.
 	 * When no handler is installed (menus/intro), drop them so they do not

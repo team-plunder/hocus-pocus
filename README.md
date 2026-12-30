@@ -6,8 +6,8 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.2.0 — playable shareware Episode 1 with digitized sound effects
-and MIDI music.
+**Status:** v0.3.0 — playable shareware Episode 1 with digitized sound
+effects, MIDI music and joystick/gamepad input.
 
 ## Screenshots
 
@@ -28,6 +28,8 @@ and MIDI music.
 - Gameplay: level rendering (tiles + backdrop using the original two-page
   layout), player movement, jumping, firing, HUD, wizard message boxes.
 - Keyboard input via an emulated BIOS int 9 handler and ASCII keyboard queue.
+- Joystick/gamepad input through SDL2 (GameController mapping with raw
+  joystick fallback; see **Joystick** below).
 - 140 Hz PC timer thread driving the original frame pacing and gameplay ticks.
 - Digitized sound effects and music from the original `HOCUS.DAT` chunks, mixed
   through SDL2 audio (see **Audio** below).
@@ -35,12 +37,12 @@ and MIDI music.
 
 ## Not yet implemented
 
-- Joystick/gamepad input (reported as centered/idle).
 - The DOS `SETUP.EXE` configuration tool (use the in-game options menu, which
   writes `HOCUS.SAV`).
-- Full-episode playthrough testing: v0.1.0 has been verified through startup,
-  menus, New Game → Episode 1 → skill select, first-level rendering, walking,
-  jumping, firing and the text-mode exit screen.
+- Full-episode playthrough testing: releases up to v0.3.0 have been verified
+  through startup, menus, New Game → Episode 1 → skill select, first-level
+  rendering, walking, jumping, firing, joystick navigation/movement/fire and
+  the text-mode exit screen.
 
 ## Audio
 
@@ -69,6 +71,28 @@ Set `HOCUS_AUDIO_DEBUG=1` to log device setup, MIDI render statistics and FX
 decodes to stderr.  For a headless smoke test use `SDL_AUDIODRIVER=dummy`
 (or `disk` with `SDL_DISKAUDIOFILE=/tmp/out.raw` to capture the 44.1 kHz mono
 S16 output).
+
+## Joystick
+
+The port reads SDL2 joystick/gamepad state in `platform/joystick.c` and feeds
+the original game's `ReadJoy()` globals.  Open devices are rescanned every
+250 ms, so controllers can be plugged in at runtime.
+
+Default **GameController** mapping:
+
+| Action | Gamepad |
+|---|---|
+| Move left / right | Left stick or D-pad |
+| Aim up / down, climb | Left stick or D-pad |
+| Fire / jump | A / B (whichever button is pressed first during calibration is the fire button) |
+| Scroll level | X / Y or left / right shoulder |
+
+Raw joysticks fall back to axes 0/1, buttons 0–3 and hat 0.  In-game joystick
+support follows the original `config.controlMode` flag: turn on **Joystick**
+in the game options menu (the game then asks you to center the stick and press
+a fire button to calibrate) or set `controlMode = 1` in `HOCUS.SAV`.  Menus
+also accept joystick directions and buttons when enabled.  The keyboard stays
+active alongside the joystick.
 
 ## Building
 
@@ -140,6 +164,10 @@ Script format — one event per line, time in milliseconds since startup:
 19500 keyup right
 20000 key ctrl 150           # jump
 22000 key alt 150            # fire
+23000 joy x 1                # virtual gamepad: left stick right (-1..1)
+24000 joy x 0
+24500 joy b1 1               # gamepad A down (b1..b4 = A/B/X/Y)
+24700 joy b1 0
 25000 shot /tmp/out.ppm      # write current frame (320x200 P6 PPM)
 30000 quit                   # exit
 ```
@@ -147,6 +175,10 @@ Script format — one event per line, time in milliseconds since startup:
 Key names: `esc enter space tab backspace up down left right home end pgup
 pgdn ins del ctrl alt shift lshift rshift f1`–`f12`, single letters/digits and
 punctuation names (`minus`, `equal`, `comma`, `period`, `slash`, etc.).
+Joystick events (`joy x`, `joy y`, `joy b1`–`joy b4`) attach an SDL virtual
+game controller on demand, so joystick-driven menu navigation and gameplay can
+be scripted headlessly.  The virtual controller only exists when a script uses
+`joy` events; real controllers and keyboards are unaffected.
 `HOCUS_FAST=1` with a script like the above gives a deterministic smoke test:
 
 ```sh
@@ -165,6 +197,8 @@ HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
   text-mode scanout.
 - `platform/sdldisp.c` — timing, SDL2 window/presenter, scripted harness,
   VGA text renderer (8×16 font from `platform/vga_font8x16.h`), retrace clock.
+- `platform/joystick.c`, `platform/joystick.h` — SDL2 GameController/joystick
+  backend, hotplug rescan, deadzone handling and the scripted virtual pad.
 - `platform/doscompat.c` — BIOS/DOS shims, keyboard queues and int 9 dispatch,
   memory/string helpers, port I/O.
 - `platform/ass.c` — 140 Hz PC timer thread (`TS_*` API).

@@ -33,6 +33,7 @@
 #include "HP_SOUND.H"
 #include "HP_SYS.H"
 #include "HP_COPY.H"
+#include "joystick.h"
 
 /*
 =============================================================================
@@ -487,15 +488,22 @@ void GetFatOffset(Uint16 number, Uint32 *offset)
 
 #define JOY_PORT 0x201
 
-/* No joystick backend in the SDL port: report a centered, idle stick. */
+/* SDL2 joystick/gamepad backend lives in platform/joystick.c. */
 void ReadJoy(void)
 {
+	PlatJoyState st;
+	plat_joy_state(&st);
 	joyCountX = joyCountY = 0;
-	joyBtn1Down = joyBtn2Down = false;
+	joyBtn1Down = st.b1;
+	joyBtn2Down = st.b2;
 #ifdef VERSION_11
-	joyBtn3Down = joyBtn4Down = false;
+	joyBtn3Down = st.b3;
+	joyBtn4Down = st.b4;
 #endif
-	joyStickLeft = joyStickRight = joyStickUp = joyStickDown = false;
+	joyStickLeft = st.left;
+	joyStickRight = st.right;
+	joyStickUp = st.up;
+	joyStickDown = st.down;
 	joyDirX = JOY_NOTHING;
 	joyDirY = JOY_NOTHING;
 }

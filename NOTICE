@@ -1,0 +1,22 @@
+Hocus Pocus — SDL2 / C11 port
+Copyright (C) 2026 Team Plunder
+Port changes licensed under GNU GPL-2.0-or-later (see COPYING).
+
+Based on the Hocus Pocus source code reconstruction by K1n9_Duk3 (2026),
+licensed under GNU GPL-2.0-or-later.
+Original game code Copyright (c) 1994 Apogee Software, Ltd. / Moonlite Software.
+
+Shareware data under shareware/:
+"Hocus Pocus" Copyright 1994 Apogee Software, Ltd.
+Distributed unmodified under the terms of shareware/VENDOR.DOC.
+Episode 1 shareware only.
+
+Bundled SDL2 headers under vendor/SDL2/:
+Copyright (C) 1997-2024 Sam Lantinga and contributors, zlib license
+(vendor/SDL2/LICENSE.txt).
+
+VGA font data in platform/vga_font8x16.h derived from the Linux console
+font Lat15-VGA16 (GPL-2.0 with font embedding exception); see file header.
+
+This is an unofficial source port. Hocus Pocus, Apogee and the Apogee comet
+logo are trademarks of their respective owners.

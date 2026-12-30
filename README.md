@@ -1,0 +1,164 @@
+# Hocus Pocus — SDL2 / C11 port
+
+A native Linux port of **Hocus Pocus** (Apogee Software, 1994), built from the
+K1n9_Duk3 source reconstruction.  Team Plunder's port replaces the DOS/Borland
+runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
+portable C11 and SDL2, and ships the original shareware Episode 1 data
+unmodified.
+
+**Status:** v0.1.0 — playable shareware Episode 1.  Rendering, input and game
+logic work; audio is silent (stubbed) in this release.
+
+## What works
+
+- 320×200 256-colour Mode X display emulation (four planes, latches, write
+  modes 0/1, plane mask, CRTC page flipping, palette DAC) rendered through
+  SDL2, or headlessly for scripted tests.
+- 80×25 VGA text mode for the DOS exit screen and error messages.
+- Title screen, Apogee intro, main menu, new-game episode and skill menus.
+- Gameplay: level rendering (tiles + backdrop using the original two-page
+  layout), player movement, jumping, firing, HUD, wizard message boxes.
+- Keyboard input via an emulated BIOS int 9 handler and ASCII keyboard queue.
+- 140 Hz PC timer thread driving the original frame pacing and gameplay ticks.
+- Headless scripted test harness with PPM screenshots.
+
+## Not yet implemented
+
+- **Audio** — FX/MUSIC calls are silent stubs.  The game runs with sound
+  enabled in `HOCUS.SAV` without error, but no sound or music is produced.
+- Joystick/gamepad input (reported as centered/idle).
+- The DOS `SETUP.EXE` configuration tool (use the in-game options menu, which
+  writes `HOCUS.SAV`).
+- Full-episode playthrough testing: v0.1.0 has been verified through startup,
+  menus, New Game → Episode 1 → skill select, first-level rendering, walking,
+  jumping, firing and the text-mode exit screen.
+
+## Building
+
+Requirements: a C11 compiler, `make`, POSIX threads, and the SDL2 runtime
+library (`libSDL2-2.0.so.0`).  SDL2 headers are bundled under
+`vendor/SDL2/include`, so the SDL2 development package is optional.
+
+```sh
+make -j$(nproc)
+```
+
+The Makefile uses `pkg-config sdl2` when available, otherwise the bundled SDL2
+2.30.10 headers and the plain `libSDL2-2.0.so.0` runtime.  Override if needed:
+
+```sh
+make SDL2_CFLAGS="-I/usr/include/SDL2" SDL2_LIBS="-lSDL2"
+```
+
+## Running
+
+The game opens `HOCUS.DAT` and `HOCUS.SAV` from the current working directory.
+Run a copy of the binary from a writable copy of the `shareware/` directory so
+the pristine data is never modified:
+
+```sh
+cp hocus-pocus shareware/
+cd shareware
+./hocus-pocus
+```
+
+`HOCUS.DAT` is opened read/write by the original code path; `HOCUS.SAV` holds
+key bindings, volumes and save slots and is written by the options menu and
+high-score screens.
+
+## Controls (default `HOCUS.SAV` bindings)
+
+| Action | Key |
+|---|---|
+| Move left / right | Left / Right arrows |
+| Aim up / down, climb | Up / Down arrows |
+| Jump | Ctrl |
+| Fire | Alt |
+| Scroll level | PgUp / PgDn |
+| Pause | P |
+| In-game menu / help | Esc (F1 for help) |
+| Quit to menu / DOS | Esc in game menu; main menu `Q` then Enter |
+
+Key bindings can be changed from the in-game options menu.
+
+## Test harness
+
+The port keeps the original game code intact and drives it headlessly by
+default (no window, no X display required).
+
+| Variable | Effect |
+|---|---|
+| `HOCUS_WINDOW=1` | Open an SDL2 window (960×600, software renderer). |
+| `HOCUS_FAST=1` | Skip fixed `WaitMilliSecs`/`SleepMilliSecs` delays (intro, hints). Fades and gameplay pacing still use the emulated 70 Hz retrace clock. |
+| `HOCUS_SCRIPT=<file>` | Run timed scripted input/Screenshot events. |
+| `HOCUS_DEBUG=1` | Log script events, ISR scancodes and framebuffer diagnostics to stderr. |
+
+Script format — one event per line, time in milliseconds since startup:
+
+```
+11000 key enter 100          # press+release, 100 ms hold
+18500 key space 100          # dismiss the first-level wizard message
+19000 keydown right          # hold
+19500 keyup right
+20000 key ctrl 150           # jump
+22000 key alt 150            # fire
+25000 shot /tmp/out.ppm      # write current frame (320x200 P6 PPM)
+30000 quit                   # exit
+```
+
+Key names: `esc enter space tab backspace up down left right home end pgup
+pgdn ins del ctrl alt shift lshift rshift f1`–`f12`, single letters/digits and
+punctuation names (`minus`, `equal`, `comma`, `period`, `slash`, etc.).
+`HOCUS_FAST=1` with a script like the above gives a deterministic smoke test:
+
+```sh
+cd shareware
+HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
+```
+
+## How the port is put together
+
+- `HP_*.C` / `HP_*.H` — reconstructed game code.  Changes are limited to
+  compiler/layout compatibility (packing pragmas, 32-bit typedefs), VGA memory
+  access macros (`VG_PEEK`/`VG_POKE`), removal of Borland inline assembly, and
+  portable rewrites of the four active tile/backdrop blitters in `HP_DRAW.C`.
+- `platform/vga.c`, `platform/vga.h` — planar VGA emulation: 4×64 KiB planes,
+  sequencer/graphics/CRTC/DAC registers, latch logic, Mode X scanout and
+  text-mode scanout.
+- `platform/sdldisp.c` — timing, SDL2 window/presenter, scripted harness,
+  VGA text renderer (8×16 font from `platform/vga_font8x16.h`), retrace clock.
+- `platform/doscompat.c` — BIOS/DOS shims, keyboard queues and int 9 dispatch,
+  memory/string helpers, port I/O.
+- `platform/ass.c` — Apogee Sound System silent stubs and the 140 Hz PC timer
+  thread (`TS_*` API).
+- `platform/include/` — uppercase DOS-era header shims so the original
+  `#include <DOS.H>`-style includes resolve to the compatibility layer.
+- `shareware/` — the 14 unmodified Hocus Pocus shareware Episode 1 files
+  (including `VENDOR.DOC`) from the shareware distribution.
+- `vendor/SDL2/` — SDL2 2.30.10 public headers and zlib license, used only as
+  a build fallback.
+
+## Provenance and license
+
+- **Game source:** reconstructed by K1n9_Duk3 (2026), published under
+  GNU GPL-2.0-or-later:
+  <https://k1n9duk3.shikadi.net/files/modding/hocuspocussource.zip>.
+  Original game code © 1994 Apogee Software, Ltd. / Moonlite Software.
+- **Port changes:** Team Plunder, 2026 — GNU GPL-2.0-or-later (see `COPYING`).
+- **Shareware data:** Hocus Pocus shareware Episode 1, © 1994 Apogee Software,
+  Ltd.  The files under `shareware/` are byte-for-byte unmodified copies of
+  the shareware release, redistributed under the terms of
+  `shareware/VENDOR.DOC`; do not modify or repackage them separately from that
+  notice.  Obtained from the data directory of the HocusPocus-SDL mirror at
+  commit `12e533b56efded5ecdb7af84f38399b6cd094e0f`.
+- **SDL2 headers:** © 1997–2024 Sam Lantinga and contributors, zlib license
+  (`vendor/SDL2/LICENSE.txt`).
+- **VGA font:** `platform/vga_font8x16.h` is derived from the Linux console
+  font `Lat15-VGA16`, distributed under GPL-2.0 with the font embedding
+  exception; attribution is included in the file header.
+- **Apogee Sound System API:** interface from the reconstructed source; this
+  port supplies silent stubs only.
+
+Hocus Pocus, Apogee and the Apogee comet logo are trademarks of their
+respective owners.  This is an unofficial source port of the freely
+redistributable shareware episode.

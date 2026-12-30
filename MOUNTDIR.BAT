@@ -1,0 +1,2 @@
+mount x D:\DOS\SOURCE\BC31
+set PATH=X:\BIN;%PATH%

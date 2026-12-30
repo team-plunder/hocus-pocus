@@ -1,0 +1,45 @@
+# Hocus Pocus SDL2/C11 port - Team Plunder
+#
+# Builds the game binary.  The game loads HOCUS.DAT / HOCUS.SAV from the
+# current working directory, so run it from a copy of the shareware data
+# directory (see README.md).
+
+CC ?= cc
+
+# Prefer the system SDL2 development package; fall back to the bundled
+# SDL2 2.30.10 headers and the plain runtime library.
+SDL2_CFLAGS ?= $(shell pkg-config --cflags sdl2 2>/dev/null)
+SDL2_LIBS ?= $(shell pkg-config --libs sdl2 2>/dev/null)
+ifeq ($(strip $(SDL2_CFLAGS)),)
+SDL2_CFLAGS := -Ivendor/SDL2/include
+endif
+ifeq ($(strip $(SDL2_LIBS)),)
+SDL2_LIBS := $(shell if printf 'int main(void){return 0;}' | $(CC) -x c - -lSDL2 -o /dev/null 2>/dev/null; then echo -lSDL2; else echo '-L/usr/lib/x86_64-linux-gnu -l:libSDL2-2.0.so.0'; fi)
+endif
+
+CFLAGS ?= -O2 -g
+CFLAGS += -std=gnu11 -Wall -Wno-unused -Wno-unknown-pragmas -Wno-parentheses \
+          -Wno-pointer-sign -Wno-stringop-truncation -Wno-format-overflow \
+          -I. -Iplatform -Iplatform/include $(SDL2_CFLAGS) -DHOCUS_HAVE_SDL
+LDLIBS += $(SDL2_LIBS) -lpthread -lm
+
+CORE_SRC := HP_FILES.C HP_GRAPH.C HP_GAME.C HP_INTRO.C HP_LEVEL.C \
+            HP_MAIN.C HP_MENU.C HP_SOUND.C HP_SYS.C HP_DRAW.C
+PLAT_SRC := platform/vga.c platform/doscompat.c platform/sdldisp.c platform/ass.c
+OBJ := $(CORE_SRC:.C=.o) $(PLAT_SRC:.c=.o)
+
+all: hocus-pocus
+
+hocus-pocus: $(OBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
+
+%.o: %.C
+	$(CC) $(CFLAGS) -x c -c -o $@ $<
+
+platform/%.o: platform/%.c
+	$(CC) $(CFLAGS) -x c -c -o $@ $<
+
+clean:
+	rm -f $(OBJ) hocus-pocus
+
+.PHONY: all clean

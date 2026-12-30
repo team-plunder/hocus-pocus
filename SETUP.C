@@ -181,7 +181,7 @@ Uint8 colorText;
 Uint8 colorBack;
 Uint8 colorval;
 TGameConfig config;
-char configPath[82];
+char configPath[CONFIG_PATH_MAX];
 Sint16 menuItemsX, menuItemsY;
 
 Sint16 joyBtn1Down, joyBtn2Down;
@@ -706,12 +706,17 @@ void MainMenu(void)
 
 void main(void)
 {
-	strcpy(configPath, "");	//useless call
-	strcpy(configPath, (!getenv(CONFIG_ENV)? "" : getenv(CONFIG_ENV)));
-	if (strlen(configPath) && configPath[strlen(configPath)-1] != '/'
-		&& configPath[strlen(configPath)-1] != '\\')
-		strcat(configPath, "/");
-	strcat (configPath, CONFIG_FILE);
+	{
+		const char *cfg_dir = getenv(CONFIG_ENV);
+		size_t cfg_len;
+
+		if (!cfg_dir)
+			cfg_dir = "";
+		cfg_len = strlen(cfg_dir);
+		snprintf(configPath, sizeof(configPath), "%s%s%s", cfg_dir,
+			(cfg_len && cfg_dir[cfg_len-1] != '/' && cfg_dir[cfg_len-1] != '\\') ? "/" : "",
+			CONFIG_FILE);
+	}
 
 	LoadConfig();
 	SetTextMode();	//clear the screen

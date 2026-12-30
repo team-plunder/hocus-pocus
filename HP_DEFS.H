@@ -79,6 +79,7 @@ enum {
 
 #define CONFIG_ENV	"APOGEECD"
 #define CONFIG_FILE	"HOCUS.SAV"
+#define CONFIG_PATH_MAX 4096
 
 enum
 {

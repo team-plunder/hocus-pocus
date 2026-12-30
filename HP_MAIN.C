@@ -149,7 +149,7 @@ static char _unused[84] = "";
 ////////////////////////////
 
 void *pcTask;	//should be moved to HP_SYS.C and use type from Apogee Sound System
-char configPath[82];
+char configPath[CONFIG_PATH_MAX];
 Sint32 _dummy3;
 Sint16 gamespeed;
 Sint16 playingDemo;
@@ -405,15 +405,17 @@ int main (int argc, char **argv)
 	Sint8 menuResult, quit=false;
 	Sint16 pos;
 
-	strcpy(configPath, "");	//useless call
-	if (!getenv(CONFIG_ENV))
-		strcpy(configPath, "");
-	else
-		strcpy(configPath, getenv(CONFIG_ENV));
-	if (strlen(configPath) && configPath[strlen(configPath)-1] != '/'
-		&& configPath[strlen(configPath)-1] != '\\')
-		strcat(configPath, "/");
-	strcat (configPath, CONFIG_FILE);
+	{
+		const char *cfg_dir = getenv(CONFIG_ENV);
+		size_t cfg_len;
+
+		if (!cfg_dir)
+			cfg_dir = "";
+		cfg_len = strlen(cfg_dir);
+		snprintf(configPath, sizeof(configPath), "%s%s%s", cfg_dir,
+			(cfg_len && cfg_dir[cfg_len-1] != '/' && cfg_dir[cfg_len-1] != '\\') ? "/" : "",
+			CONFIG_FILE);
+	}
 	if (!ReadFromFile(configPath, &config))
 	{
 		SetTextMode();
@@ -421,19 +423,15 @@ int main (int argc, char **argv)
 		exit(0);
 	}
 
-	for (i=0,pos=-1; strlen(argv[0])>i; i++)
 	{
-		if (argv[0][i] == ':' || argv[0][i] == '\\')
-			pos = i;
-	}
-	
-	if (pos != -1)
-	{
-		strcpy(strbuf, argv[0]+pos+1);
-	}
-	else
-	{
-		strcpy(strbuf, argv[0]);
+		const char *argv0 = (argc > 0 && argv[0]) ? argv[0] : "";
+
+		for (i=0,pos=-1; argv0[i]; i++)
+		{
+			if (argv0[i] == ':' || argv0[i] == '\\' || argv0[i] == '/')
+				pos = i;
+		}
+		snprintf(strbuf, sizeof(strbuf), "%s", argv0 + (pos != -1 ? pos + 1 : 0));
 	}
 	
 /*

@@ -97,7 +97,7 @@ extern Uint8 *screenptrVGA;
 extern TSoundEntry soundEntries[16];
 
 extern void *pcTask;	//should be moved to HP_SYS.C and use type from Apogee Sound System
-extern char configPath[82];
+extern char configPath[CONFIG_PATH_MAX];
 extern Sint32 _dummy3;
 extern Sint16 gamespeed;
 extern Sint16 playingDemo;

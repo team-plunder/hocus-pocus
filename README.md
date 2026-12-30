@@ -8,13 +8,14 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.5.0 — playable shareware Episode 1 with digitized sound
+**Status:** v0.5.1 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
 configuration tool, level progression through the Episode 1 finale and
 high-score entry, and headless tests for all nine levels
 (`tools/test_levels.py`), the setup tool round-trip (`tools/test_setup.py`),
-and the full level 1→9 → finale → high-score path (`tools/test_finale.py`),
-all run by a GitHub Actions workflow on every push.
+long-path / long-config-dir regression (`tools/test_paths.py`), and the full
+level 1→9 → finale → high-score path (`tools/test_finale.py`), all run by a
+GitHub Actions workflow on every push.
 
 ## Screenshots
 
@@ -48,8 +49,12 @@ all run by a GitHub Actions workflow on every push.
 
 - Level completion, the intermission results screen, `WarpScreen`, both
   Episode 1 finale text pages, the high-score check and name entry, and the
-  `HOCUS.SAV` high-score save.  v0.5.0 fixes a crash at level completion: the
+  `HOCUS.SAV` high-score save.  v0.5.0 fixed a crash at level completion: the
   reconstructed `GameLoop` exit called `fclose()` on a never-opened `FILE *`.
+  v0.5.1 bounds `argv[0]` basename handling (`/` is now recognised as a path
+  separator) and `configPath` construction with `snprintf`, enlarging
+  `configPath` to `CONFIG_PATH_MAX` (4096), so long invocation paths and long
+  `APOGEECD` directories no longer overflow fixed 82-byte buffers.
 - Headless progression test (`tools/test_finale.py`): runs all nine levels to
   the finale and back to the main menu, using the `HOCUS_TEST_COLLECT=1` test
   hook to complete each level on its first tick.
@@ -241,6 +246,12 @@ drives Select Controller, turns Joystick/Gamepad on, returns to the main menu,
 picks Save Settings & Exit, and verifies the written 990-byte `HOCUS.SAV` has
 `controlMode == 1` and the captured menu frame is not blank.
 
+`tools/test_paths.py` copies both binaries into a nested directory over 81
+characters long and sets `APOGEECD` to another >81-character directory.  It
+checks the game still reaches the menu and renders, that `hocus-setup` saves
+its updated `HOCUS.SAV` into the long config directory, and that the game
+loads its config from that same long directory.
+
 `tools/test_finale.py` runs Episode 1 from the first level through the
 intermission screens, `WarpScreen`, both finale text pages and high-score
 entry back to the main menu (~110 s).  With `HOCUS_TEST_COLLECT=1` each level
@@ -249,7 +260,7 @@ finale and high-score code without playing the levels.  It logs the three
 key frames and checks the saved high-score table entry.
 
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
-and all three tests on every push and pull request against `ubuntu-latest`,
+and all four tests on every push and pull request against `ubuntu-latest`,
 installing the SDL2 runtime and uploading the screenshots as a build artifact.
 Locally, `make test` builds both binaries first if needed.
 

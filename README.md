@@ -42,10 +42,13 @@ configuration tool.
 
 ## Not yet implemented
 
-- Full-episode playthrough testing: releases up to v0.4.0 have been verified
-  through startup, menus, New Game → Episode 1 → skill select, first-level
-  rendering, walking, jumping, firing, joystick navigation/movement/fire,
-  `hocus-setup` config round-trips and the text-mode exit screen.
+- A full level 1→9 playthrough in a single session: releases up to v0.4.0 have
+  been verified through startup, menus, New Game → Episode 1 → skill select,
+  first-level rendering, walking, jumping, firing, joystick
+  navigation/movement/fire, `hocus-setup` config round-trips and the
+  text-mode exit screen.  `tools/test_levels.py` loads every Episode 1 level
+  through the in-game Restore menu and checks each renders and accepts
+  movement.
 
 ## Audio
 
@@ -209,6 +212,12 @@ be scripted headlessly.  The virtual controller only exists when a script uses
 cd shareware
 HOCUS_FAST=1 HOCUS_SCRIPT=/tmp/smoke.script ./hocus-pocus
 ```
+
+`tools/test_levels.py` automates a per-level smoke test using the game's own
+save-slot format: for each of the nine Episode 1 levels it writes a temporary
+`HOCUS.SAV` restore slot, picks Main menu → Restore an old game → slot 1, and
+checks the rendered frame and that walking moves the player.  Run it from the
+repository root after building (`python3 tools/test_levels.py`, ~3 minutes).
 
 ## How the port is put together
 

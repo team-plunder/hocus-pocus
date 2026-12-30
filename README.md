@@ -6,9 +6,10 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.4.0 — playable shareware Episode 1 with digitized sound
-effects, MIDI music, joystick/gamepad input and the ported `hocus-setup`
-configuration tool.
+**Status:** v0.4.1 — playable shareware Episode 1 with digitized sound
+effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
+configuration tool and `tools/test_levels.py` to verify all nine Episode 1
+levels.
 
 ## Screenshots
 

@@ -5,7 +5,7 @@
 # directory (see README.md).
 
 CC ?= cc
-VERSION := 0.6.0
+VERSION := 0.7.0
 DIST_NAME := hocus-pocus-$(VERSION)-linux-x86_64
 DIST_DIR := dist/$(DIST_NAME)
 DIST_TAR := dist/$(DIST_NAME).tar.gz
@@ -65,7 +65,8 @@ dist: all
 	install -m 0644 COPYING NOTICE README.md $(DIST_DIR)/
 	install -m 0755 hocus-pocus hocus-setup $(DIST_DIR)/
 	cp -R shareware/. $(DIST_DIR)/shareware/
-	install -m 0755 tools/test_levels.py tools/test_setup.py tools/test_paths.py tools/test_finale.py $(DIST_DIR)/tools/
+	install -m 0755 tools/test_levels.py tools/test_setup.py tools/test_paths.py tools/test_finale.py tools/test_playthrough.py $(DIST_DIR)/tools/
+	install -m 0644 tools/level1_input.txt $(DIST_DIR)/tools/
 	chmod -R u=rwX,go=rX $(DIST_DIR)
 	chmod 0755 $(DIST_DIR)/hocus-pocus $(DIST_DIR)/hocus-setup $(DIST_DIR)/tools/test_*.py
 	LC_ALL=C tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - -C dist $(DIST_NAME) | gzip -n -9 > $(DIST_TAR)
@@ -78,13 +79,15 @@ print-version:
 	@echo $(VERSION)
 
 # Headless checks: all nine Episode 1 levels (~3 min), hocus-setup save
-# round-trip, long-path regression, and full Episode 1 progression through
-# the finale (~2 min).
+# round-trip, long-path regression, full Episode 1 progression through the
+# finale (~2 min), an input-driven level 1 playthrough, and the release
+# archive.
 test: all
 	python3 tools/test_levels.py
 	python3 tools/test_setup.py
 	python3 tools/test_paths.py
 	python3 tools/test_finale.py
+	python3 tools/test_playthrough.py
 	python3 tools/test_dist.py
 
 .PHONY: all clean test dist dist-check print-version

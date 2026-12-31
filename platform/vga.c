@@ -117,6 +117,14 @@ uint8_t vg_inp(int port)
 		uint64_t now = plat_now_ns();
 		uint64_t phase = now % 14285714ull;
 		plat_pump();
+		/* In fast test mode make each vertical-retrace wait return at once
+		 * (alternating bit) so intro fades do not consume real time and
+		 * scripted key events land on a deterministic game state. */
+		if (plat_fast_mode()) {
+			static int fast_retrace;
+			fast_retrace ^= 1;
+			return fast_retrace ? 0x08 : 0x00;
+		}
 		/* retrace window: last 1.2 ms of each 70 Hz frame */
 		return (phase >= 14285714ull - 1200000ull) ? 0x08 : 0x00;
 	}

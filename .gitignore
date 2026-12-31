@@ -3,3 +3,4 @@ hocus-pocus
 hocus-setup
 *.ppm
 dist/
+__pycache__/

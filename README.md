@@ -8,15 +8,17 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.6.0 — playable shareware Episode 1 with digitized sound
+**Status:** v0.7.0 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
 configuration tool, level progression through the Episode 1 finale and
-high-score entry, reproducible release archives built by `make dist`, and
-headless tests for all nine levels (`tools/test_levels.py`), the setup tool
-round-trip (`tools/test_setup.py`), long-path / long-config-dir regression
-(`tools/test_paths.py`), the full level 1→9 → finale → high-score path
-(`tools/test_finale.py`), and the release archive (`tools/test_dist.py`), all
-run by a GitHub Actions workflow on every push.
+high-score entry, an input-driven playthrough of level 1 through the ordinary
+keyboard path (`tools/test_playthrough.py`), reproducible release archives
+built by `make dist`, and headless tests for all nine levels
+(`tools/test_levels.py`), the setup tool round-trip (`tools/test_setup.py`),
+long-path / long-config-dir regression (`tools/test_paths.py`), the full
+level 1→9 → finale → high-score path (`tools/test_finale.py`), the level 1
+playthrough (`tools/test_playthrough.py`), and the release archive
+(`tools/test_dist.py`), all run by a GitHub Actions workflow on every push.
 
 ## Screenshots
 
@@ -59,16 +61,16 @@ run by a GitHub Actions workflow on every push.
 - Headless progression test (`tools/test_finale.py`): runs all nine levels to
   the finale and back to the main menu, using the `HOCUS_TEST_COLLECT=1` test
   hook to complete each level on its first tick.
+- Input-driven level 1 playthrough (`tools/test_playthrough.py`): collects all
+  five crystals, takes the silver key through the first locked door, then the
+  gold key and the second door to the exit, using ordinary movement, jump and
+  fire input through the keyboard ISR with no test-collection hook.
 
 ## Not yet implemented
 
-- A scripted hands-free playthrough that collects every crystal through normal
-  player input (movement, jumps, firing) in a single session.  Releases through
-  v0.5.0 have been verified through startup, menus, New Game → Episode 1 →
-  skill select, first-level rendering, walking, jumping, firing, joystick
-  navigation/movement/fire, `hocus-setup` config round-trips, the text-mode
-  exit screen, every level loaded individually through the in-game Restore
-  menu (`tools/test_levels.py`), and full level progression via the
+- Scripted full-level playthroughs beyond Episode 1 level 1.  Levels 2–9 are
+  loaded, rendered and walked individually through the in-game Restore menu
+  (`tools/test_levels.py`); full Episode 1 progression to the finale uses the
   `HOCUS_TEST_COLLECT` hook (`tools/test_finale.py`).
 
 ## Audio
@@ -147,7 +149,7 @@ tarball `dist/hocus-pocus-<version>-linux-x86_64.tar.gz` containing
 `hocus-pocus`, `hocus-setup`, `COPYING`, `NOTICE`, `README.md`, the pristine
 `shareware/` data and the test scripts under `tools/`.  Archive members are
 sorted, mtimes are fixed at the epoch, owners are numeric root,
-`gzip -n` is used and the Makefile sets `VERSION` (currently `0.6.0`), so two
+`gzip -n` is used and the Makefile sets `VERSION` (currently `0.7.0`), so two
 runs on the same tree produce the same bytes.  `dist/SHA256SUMS` holds the
 digest.
 
@@ -214,11 +216,15 @@ default (no window, no X display required).
 | Variable | Effect |
 |---|---|
 | `HOCUS_WINDOW=1` | Open an SDL2 window (960×600, software renderer). |
-| `HOCUS_FAST=1` | Skip fixed `WaitMilliSecs`/`SleepMilliSecs` delays (intro, hints). Fades and gameplay pacing still use the emulated 70 Hz retrace clock. |
+| `HOCUS_FAST=1` | Skip fixed `WaitMilliSecs`/`SleepMilliSecs` delays and vertical-retrace waits (intro fades, hints), so scripted tests start from the menu deterministically. Gameplay pacing still uses the 140 Hz timer tick. |
 | `HOCUS_SCRIPT=<file>` | Run timed scripted input/Screenshot events. |
 | `HOCUS_DEBUG=1` | Log script events, ISR scancodes and framebuffer diagnostics to stderr. |
 | `HOCUS_AUDIO_DEBUG=1` | Log audio device setup, MIDI renders and FX decodes to stderr. |
 | `HOCUS_TEST_COLLECT=1` | Test hook: marks all crystals collected on each tick so the level-complete path runs; used by `tools/test_finale.py`. |
+| `HOCUS_BOOT_KEYS=<keys>` | Comma-separated key names injected one at a time after 24 consecutive empty `kbhit()` polls, so startup menu navigation does not depend on intro fade timing. |
+| `HOCUS_BOT=1` | Read non-blocking key commands from stdin while running: `keydown <key>`, `keyup <key>`, `key <key>`, `shot <path>`, `quit`. |
+| `HOCUS_STEP=1` | With `HOCUS_BOT=1`, lock-step the game: read one stdin line per game tick holding a button mask (`1` left, `2` right, `4` jump, `8` fire, `16` up, `32` down; `shot <path>` and `quit` are also accepted). |
+| `HOCUS_TRACE=1` | Log one `TRACE` line per gameplay tick to stderr: frame, x, y, crystals, total, health, jumping, jumpIndex, falling, dir, teleport, doneCountdown, deathCountdown. |
 
 Script format — one event per line, time in milliseconds since startup:
 
@@ -271,19 +277,31 @@ loads its config from that same long directory.
 
 `tools/test_finale.py` runs Episode 1 from the first level through the
 intermission screens, `WarpScreen`, both finale text pages and high-score
-entry back to the main menu (~110 s).  With `HOCUS_TEST_COLLECT=1` each level
-completes on its first tick, so the test exercises the real level-transition,
-finale and high-score code without playing the levels.  It logs the three
-key frames and checks the saved high-score table entry.
+entry back to the main menu (~110 s).  Menu navigation uses
+`HOCUS_BOOT_KEYS=enter,enter,enter,enter` so the run does not depend on intro
+fade timing.  With `HOCUS_TEST_COLLECT=1` each level completes on its first
+tick, so the test exercises the real level-transition, finale and high-score
+code without playing the levels.  It logs the three key frames and checks the
+saved high-score table entry.
+
+`tools/test_playthrough.py` clears Episode 1 level 1 using only ordinary
+player input.  It writes a level 1 Restore save slot, picks it through the
+main menu with `HOCUS_BOOT_KEYS=down,enter,enter`, then runs the game in
+lock-step (`HOCUS_BOT=1 HOCUS_STEP=1`) and feeds the 1376 button masks in
+`tools/level1_input.txt` through the normal keyboard handler while reading
+the `HOCUS_TRACE=1` state stream.  It passes when all five crystals are
+collected, the player is still alive and the level-complete countdown has
+started, without using `HOCUS_TEST_COLLECT`.
 
 `tools/test_dist.py` builds the release archive twice and checks that both
 tarballs have the same sha256 and that `SHA256SUMS` matches.  It inspects the
 archive layout (sorted members, epoch mtimes, numeric root ownership,
 executable binaries/tests, no object files), extracts it, and runs the
-long-path and `hocus-setup` tests against the extracted binaries and data.
+long-path, `hocus-setup` and level 1 playthrough tests against the extracted
+binaries and data.
 
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
-and all five tests on every push and pull request against `ubuntu-latest`,
+and all six tests on every push and pull request against `ubuntu-latest`,
 installing the SDL2 runtime and uploading the screenshots as a build artifact.
 Locally, `make test` builds both binaries first if needed; `make dist-check`
 runs only the release archive test.

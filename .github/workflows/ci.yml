@@ -39,6 +39,9 @@ jobs:
       - name: Headless progression and finale test
         run: python3 tools/test_finale.py --out "$RUNNER_TEMP/hp-levels"
 
+      - name: Input-driven level 1 playthrough
+        run: python3 tools/test_playthrough.py
+
       - name: Reproducible release archive check
         run: python3 tools/test_dist.py --out "$RUNNER_TEMP/hp-dist"
 

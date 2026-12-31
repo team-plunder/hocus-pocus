@@ -21,6 +21,7 @@ void plat_pump(void);
 double plat_now_ms(void);
 uint64_t plat_now_ns(void);
 int plat_fast_mode(void);
+int plat_boot_key_poll(void);			/* inject HOCUS_BOOT_KEYS once idle */
 void plat_text_render(uint8_t *rgb);		/* 320x200x3 */
 void plat_shutdown(void);
 

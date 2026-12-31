@@ -3086,11 +3086,15 @@ Sint16 GameLoop(Sint16 demoMode, Uint16 isNewGame)
 	Uint8 levelEnded, delaytime, tiletick, jumpEnded, wasFalling;
 	Sint32 lastTickCount;
 	Sint16 testCollectAll;
+	static int traceEnabled = -1;
+	static long traceFrame;
 	
 	result = 0;
 	delaytime = 0;
 	// test harness hook: HOCUS_TEST_COLLECT=1 completes the current level on its first tick
 	testCollectAll = getenv("HOCUS_TEST_COLLECT") != NULL;
+	if (traceEnabled < 0)
+		traceEnabled = getenv("HOCUS_TRACE") != NULL;
 	
 restart:
 
@@ -3357,7 +3361,14 @@ restart:
 
 		//limit framerate:
 		while (pcTickCount-lastTickCount < speedTicks[gamespeed])
+		{
+			if (plat_bot_stepping())
+			{
+				plat_bot_step();
+				break;
+			}
 			plat_pump();
+		}
 		lastTickCount = pcTickCount;
 		
 		if (config.controlMode && !playingDemo)
@@ -4482,6 +4493,15 @@ restart:
 			}
 		}
 		// misc stuff:
+		if (traceEnabled)
+		{
+			fprintf(stderr, "TRACE %ld %d %d %d %d %d %d %d %d %d %d %d %d\n",
+				traceFrame++, (int)playerX, (int)playerY,
+				(int)crystalsCollected, (int)crystalsTotal, (int)playerHealth,
+				(int)playerJumping, (int)playerJumpIndex, (int)playerFalling,
+				(int)playerDir, (int)teleportCounter, (int)levelDoneCountdown,
+				(int)playerDeathCountdown);
+		}
 		if (playerDeathCountdown == 1)
 		{
 			levelEnded = end_ended;

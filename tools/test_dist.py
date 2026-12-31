@@ -4,8 +4,8 @@
 Builds the distribution twice, asserts both tarballs have the same sha256 and
 that SHA256SUMS matches, checks the archive layout (sorted members, epoch
 mtimes, numeric root owner, executable binaries/tests, no object files), then
-extracts the tarball and runs the headless long-path and setup tests against
-the extracted binaries and shareware data.
+extracts the tarball and runs the headless long-path, setup and level 1
+playthrough tests against the extracted binaries and shareware data.
 
 Usage: tools/test_dist.py [--out DIR] [--keep]
 """
@@ -68,12 +68,14 @@ def main():
         by_name = {m.name: m for m in members}
         for rel in ("hocus-pocus", "hocus-setup", "COPYING", "NOTICE", "README.md",
                     "tools/test_levels.py", "tools/test_setup.py", "tools/test_paths.py",
-                    "tools/test_finale.py", "shareware/HOCUS.DAT", "shareware/HOCUS.SAV",
+                    "tools/test_finale.py", "tools/test_playthrough.py",
+                    "tools/level1_input.txt", "shareware/HOCUS.DAT", "shareware/HOCUS.SAV",
                     "shareware/VENDOR.DOC"):
             full = f"{name}/{rel}"
             assert full in by_name, f"missing from dist: {rel}"
         for rel in ("hocus-pocus", "hocus-setup", "tools/test_levels.py",
-                    "tools/test_setup.py", "tools/test_paths.py", "tools/test_finale.py"):
+                    "tools/test_setup.py", "tools/test_paths.py", "tools/test_finale.py",
+                    "tools/test_playthrough.py"):
             mode = by_name[f"{name}/{rel}"].mode
             assert mode & 0o111, f"not executable: {rel} mode={oct(mode)}"
 
@@ -93,6 +95,9 @@ def main():
              str(root) if script == "test_paths.py" else str(root / "hocus-setup"),
              *(["--shareware", str(root / "shareware")] if script == "test_paths.py" else []),
              "--out", str(out / (script + "-shots"))], cwd=root)
+    run([sys.executable, str(root / "tools" / "test_playthrough.py"),
+         "--binary", str(root / "hocus-pocus"),
+         "--shareware", str(root / "shareware")], cwd=root)
     print(f"dist-check PASS {name}.tar.gz sha256={h1}")
 
     if not args.out:

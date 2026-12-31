@@ -184,7 +184,9 @@ void plat_kbd_push_scan(uint8_t sc)
 int kbhit(void)
 {
 	plat_pump();
-	return plat_kbd_ascii_pending();
+	if (plat_kbd_ascii_pending())
+		return 1;
+	return plat_boot_key_poll();
 }
 
 int getch(void)

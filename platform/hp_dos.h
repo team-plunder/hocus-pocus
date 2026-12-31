@@ -88,6 +88,8 @@ void gotoxy(int x, int y);
 
 /* platform control (used by the patched game sources) */
 void plat_pump(void);
+int plat_bot_stepping(void);
+void plat_bot_step(void);
 int plat_fast_mode(void);
 void plat_wait_vbl(void);
 int plat_in_retrace(void);

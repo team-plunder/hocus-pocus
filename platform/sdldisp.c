@@ -22,6 +22,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <time.h>
 
 #include "hp_dos.h"
@@ -128,6 +129,48 @@ static int lookup_key(const char *name)
 	return -1;
 }
 
+/* ------------------------------------------------------------------ */
+/* Deterministic menu boot keys (env HOCUS_BOOT_KEYS)                  */
+/*                                                                     */
+/* HOCUS_BOOT_KEYS is a comma-separated list of key names.  Each key   */
+/* is pushed through the keyboard queue only after kbhit() has been     */
+/* polled empty for BOOT_IDLE_POLLS consecutive frames, so menu input  */
+/* lands once the game is actually waiting for it and cannot be eaten  */
+/* by intro fades or key-flush loops.                                  */
+/* ------------------------------------------------------------------ */
+#define BOOT_IDLE_POLLS 24
+#define BOOT_MAX_KEYS 32
+
+static int boot_keys[BOOT_MAX_KEYS];
+static int boot_key_count, boot_key_next, boot_idle_polls;
+
+static void load_boot_keys(const char *spec)
+{
+	char buf[512];
+	char *save = NULL, *tok;
+
+	if (!spec || !*spec || strlen(spec) >= sizeof(buf))
+		return;
+	strcpy(buf, spec);
+	for (tok = strtok_r(buf, ", \t\r\n", &save); tok;
+	     tok = strtok_r(NULL, ", \t\r\n", &save)) {
+		int code = lookup_key(tok);
+		if (code >= 0 && boot_key_count < BOOT_MAX_KEYS)
+			boot_keys[boot_key_count++] = code;
+	}
+}
+
+int plat_boot_key_poll(void)
+{
+	if (boot_key_next >= boot_key_count)
+		return 0;
+	if (++boot_idle_polls < BOOT_IDLE_POLLS)
+		return 0;
+	boot_idle_polls = 0;
+	plat_kbd_push_scan((uint8_t)boot_keys[boot_key_next++]);
+	return 1;
+}
+
 static void load_script(const char *path)
 {
 	FILE *fp = fopen(path, "r");
@@ -212,6 +255,142 @@ static int sdl_video_ok;
 #endif
 
 static int window_wanted;
+
+/* ------------------------------------------------------------------ */
+/* Interactive bot harness (env HOCUS_BOT=1)                           */
+/*                                                                     */
+/* Reads key commands from stdin as they arrive so an external driver  */
+/* can play the game in a closed loop:                                 */
+/*     keydown <name> | keyup <name> | key <name> | shot <path> | quit */
+/*                                                                     */
+/* With HOCUS_STEP=1 the game runs in lock-step instead: before every  */
+/* tick it waits for one line holding a button mask                         */
+/*     0xNN <mask bits: 1 left, 2 right, 4 jump, 8 fire, 16 up, 32 down> */
+/* and pushes the matching keyboard scancodes (the same input path as  */
+/* a real keyboard).  "shot <path>" and "quit" are accepted too.       */
+/* ------------------------------------------------------------------ */
+static int bot_enabled;
+static int bot_step;
+static unsigned bot_mask;
+static int bot_fd = -1;
+static char bot_buf[8192];
+static int bot_len;
+
+static const struct { unsigned bit; int code; } bot_buttons[] = {
+	{1, 0x4B}, {2, 0x4D}, {4, 0x1D}, {8, 0x38}, {16, 0x48}, {32, 0x50},
+};
+
+static void bot_deliver_scancodes(void)
+{
+	int sc;
+	while ((sc = plat_kbd_pop_hw()) >= 0) {
+		if (plat_kbd_isr_installed()) {
+			plat_kbd_set_current(sc);
+			plat_kbd_invoke_isr();
+			if (getenv("HOCUS_DEBUG"))
+				fprintf(stderr, "isr key %02x t=%.0f\n", sc, plat_now_ms());
+		}
+	}
+}
+
+int plat_bot_stepping(void)
+{
+	return bot_step;
+}
+
+void plat_bot_step(void)
+{
+	char line[256];
+	unsigned new_mask, change;
+	unsigned i;
+
+	if (!bot_step)
+		return;
+	for (;;) {
+		if (!fgets(line, sizeof(line), stdin)) {
+			plat_shutdown();
+			exit(0);
+		}
+		if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+			continue;
+		if (!strncmp(line, "quit", 4)) {
+			plat_shutdown();
+			exit(0);
+		}
+		if (!strncmp(line, "shot ", 5)) {
+			char *p = line + 5;
+			char *e = p + strlen(p);
+			while (e > p && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' '))
+				*--e = 0;
+			vg_save_ppm(p);
+			continue;
+		}
+		break;
+	}
+	new_mask = (unsigned)strtoul(line, NULL, 0);
+	change = new_mask ^ bot_mask;
+	for (i = 0; i < sizeof(bot_buttons) / sizeof(bot_buttons[0]); i++) {
+		if (change & bot_buttons[i].bit)
+			plat_kbd_push_scan((uint8_t)(bot_buttons[i].code |
+				((new_mask & bot_buttons[i].bit) ? 0 : 0x80)));
+	}
+	bot_mask = new_mask;
+	bot_deliver_scancodes();
+}
+
+static void bot_exec_line(char *line)
+{
+	char cmd[32], arg[512];
+	int code;
+
+	if (sscanf(line, "%31s %511s", cmd, arg) < 2)
+		return;
+	if (!strcmp(cmd, "keydown") || !strcmp(cmd, "keyup")) {
+		code = lookup_key(arg);
+		if (code >= 0)
+			plat_kbd_push_scan((uint8_t)(code | (!strcmp(cmd, "keyup") ? 0x80 : 0)));
+	} else if (!strcmp(cmd, "key")) {
+		code = lookup_key(arg);
+		if (code >= 0) {
+			plat_kbd_push_scan((uint8_t)code);
+			if (num_pending_up < (int)(sizeof(pending_up) / sizeof(pending_up[0]))) {
+				pending_up[num_pending_up].t = plat_now_ms() + 60.0;
+				pending_up[num_pending_up].code = code;
+				num_pending_up++;
+			}
+		}
+	} else if (!strcmp(cmd, "shot")) {
+		vg_save_ppm(arg);
+	} else if (!strcmp(cmd, "quit")) {
+		plat_shutdown();
+		exit(0);
+	}
+}
+
+static void bot_poll(void)
+{
+	char *nl;
+	ssize_t n;
+
+	if (bot_fd < 0)
+		return;
+	for (;;) {
+		if (bot_len >= (int)sizeof(bot_buf) - 1)
+			bot_len = 0;
+		n = read(bot_fd, bot_buf + bot_len, sizeof(bot_buf) - 1 - bot_len);
+		if (n <= 0)
+			break;
+		bot_len += (int)n;
+		bot_buf[bot_len] = 0;
+		while ((nl = strchr(bot_buf, '\n')) != NULL) {
+			*nl = 0;
+			if (bot_buf[0] && bot_buf[0] != '#')
+				bot_exec_line(bot_buf);
+			memmove(bot_buf, nl + 1, strlen(nl + 1) + 1);
+			bot_len -= (int)(nl + 1 - bot_buf);
+		}
+	}
+}
 
 static int map_sdl_scancode(int sc)
 {
@@ -360,8 +539,20 @@ void plat_init(void)
 	script = getenv("HOCUS_SCRIPT");
 	if (script && *script)
 		load_script(script);
+	load_boot_keys(getenv("HOCUS_BOOT_KEYS"));
 
 	window_wanted = getenv("HOCUS_WINDOW") != NULL && !strcmp(getenv("HOCUS_WINDOW"), "1");
+	if (getenv("HOCUS_BOT") != NULL && !strcmp(getenv("HOCUS_BOT"), "1")) {
+		if (getenv("HOCUS_STEP") != NULL && !strcmp(getenv("HOCUS_STEP"), "1")) {
+			bot_step = 1;	/* blocking, one input line per game tick */
+		} else {
+			int flags = fcntl(0, F_GETFL, 0);
+			if (flags >= 0)
+				fcntl(0, F_SETFL, flags | O_NONBLOCK);
+		}
+		bot_fd = 0;
+		bot_enabled = 1;
+	}
 	plat_joy_init();
 #ifdef HOCUS_HAVE_SDL
 	if (window_wanted) {
@@ -482,23 +673,15 @@ void plat_pump(void)
 
 	ns = plat_now_ns();
 	now = (double)(ns - start_ns) / 1e6;
+	if (bot_enabled && !bot_step)
+		bot_poll();
 	run_due_events(now);
 	plat_joy_poll();
 
 	/* Deliver queued hardware scancodes to the installed int 9 handler.
 	 * When no handler is installed (menus/intro), drop them so they do not
 	 * replay later; the ASCII queue still serves kbhit()/getch(). */
-	{
-		int sc;
-		while ((sc = plat_kbd_pop_hw()) >= 0) {
-			if (plat_kbd_isr_installed()) {
-				plat_kbd_set_current(sc);
-				plat_kbd_invoke_isr();
-				if (getenv("HOCUS_DEBUG"))
-					fprintf(stderr, "isr key %02x t=%.0f\n", sc, plat_now_ms());
-			}
-		}
-	}
+	bot_deliver_scancodes();
 
 #ifdef HOCUS_HAVE_SDL
 	if (sdl_video_ok && ns >= next_frame_ns) {

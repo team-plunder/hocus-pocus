@@ -37,7 +37,10 @@ def ppm_is_blank(path):
 
 
 def build_script(out):
-    lines = ["4000 key enter 100", "6000 key enter 100", "9000 key enter 100", "11500 key enter 100"]
+    # Menu navigation uses HOCUS_BOOT_KEYS (one key per idle kbhit poll) so
+    # the run does not depend on intro fade timing; only the intermission
+    # and finale space presses stay on the wall-clock script.
+    lines = []
     for t in range(13000, 95001, 800):
         lines.append(f"{t} key space 80")
     lines += [
@@ -76,7 +79,8 @@ def main():
     script.write_text(build_script(out))
 
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", HOCUS_FAST="1",
-               HOCUS_TEST_COLLECT="1", HOCUS_DEBUG="1", HOCUS_SCRIPT=str(script))
+               HOCUS_TEST_COLLECT="1", HOCUS_DEBUG="1", HOCUS_SCRIPT=str(script),
+               HOCUS_BOOT_KEYS="enter,enter,enter,enter")
     try:
         r = subprocess.run([str(binary)], cwd=data, env=env, timeout=200,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

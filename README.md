@@ -8,14 +8,15 @@ runtime, planar VGA card, PC timer, keyboard ISR and x86 assembly blitters with
 portable C11 and SDL2, and ships the original shareware Episode 1 data
 unmodified.
 
-**Status:** v0.5.1 — playable shareware Episode 1 with digitized sound
+**Status:** v0.6.0 — playable shareware Episode 1 with digitized sound
 effects, MIDI music, joystick/gamepad input, the ported `hocus-setup`
 configuration tool, level progression through the Episode 1 finale and
-high-score entry, and headless tests for all nine levels
-(`tools/test_levels.py`), the setup tool round-trip (`tools/test_setup.py`),
-long-path / long-config-dir regression (`tools/test_paths.py`), and the full
-level 1→9 → finale → high-score path (`tools/test_finale.py`), all run by a
-GitHub Actions workflow on every push.
+high-score entry, reproducible release archives built by `make dist`, and
+headless tests for all nine levels (`tools/test_levels.py`), the setup tool
+round-trip (`tools/test_setup.py`), long-path / long-config-dir regression
+(`tools/test_paths.py`), the full level 1→9 → finale → high-score path
+(`tools/test_finale.py`), and the release archive (`tools/test_dist.py`), all
+run by a GitHub Actions workflow on every push.
 
 ## Screenshots
 
@@ -139,6 +140,22 @@ available, otherwise the bundled SDL2
 make SDL2_CFLAGS="-I/usr/include/SDL2" SDL2_LIBS="-lSDL2"
 ```
 
+### Release archive
+
+`make dist` builds both binaries and packs a self-contained source/binary
+tarball `dist/hocus-pocus-<version>-linux-x86_64.tar.gz` containing
+`hocus-pocus`, `hocus-setup`, `COPYING`, `NOTICE`, `README.md`, the pristine
+`shareware/` data and the test scripts under `tools/`.  Archive members are
+sorted, mtimes are fixed at the epoch, owners are numeric root,
+`gzip -n` is used and the Makefile sets `VERSION` (currently `0.6.0`), so two
+runs on the same tree produce the same bytes.  `dist/SHA256SUMS` holds the
+digest.
+
+```sh
+make dist        # writes dist/hocus-pocus-<version>-linux-x86_64.tar.gz
+make dist-check  # verifies reproducibility, layout and extracted tests
+```
+
 ## Running
 
 The game opens `HOCUS.DAT` and `HOCUS.SAV` from the current working directory.
@@ -259,10 +276,17 @@ completes on its first tick, so the test exercises the real level-transition,
 finale and high-score code without playing the levels.  It logs the three
 key frames and checks the saved high-score table entry.
 
+`tools/test_dist.py` builds the release archive twice and checks that both
+tarballs have the same sha256 and that `SHA256SUMS` matches.  It inspects the
+archive layout (sorted members, epoch mtimes, numeric root ownership,
+executable binaries/tests, no object files), extracts it, and runs the
+long-path and `hocus-setup` tests against the extracted binaries and data.
+
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same build
-and all four tests on every push and pull request against `ubuntu-latest`,
+and all five tests on every push and pull request against `ubuntu-latest`,
 installing the SDL2 runtime and uploading the screenshots as a build artifact.
-Locally, `make test` builds both binaries first if needed.
+Locally, `make test` builds both binaries first if needed; `make dist-check`
+runs only the release archive test.
 
 ## How the port is put together
 

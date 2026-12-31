@@ -39,11 +39,16 @@ jobs:
       - name: Headless progression and finale test
         run: python3 tools/test_finale.py --out "$RUNNER_TEMP/hp-levels"
 
+      - name: Reproducible release archive check
+        run: python3 tools/test_dist.py --out "$RUNNER_TEMP/hp-dist"
+
       - name: Upload test screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-screenshots
-          path: ${{ runner.temp }}/hp-levels
+          path: |
+            ${{ runner.temp }}/hp-levels
+            ${{ runner.temp }}/hp-dist
           if-no-files-found: ignore
           retention-days: 14

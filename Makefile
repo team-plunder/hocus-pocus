@@ -5,6 +5,10 @@
 # directory (see README.md).
 
 CC ?= cc
+VERSION := 0.6.0
+DIST_NAME := hocus-pocus-$(VERSION)-linux-x86_64
+DIST_DIR := dist/$(DIST_NAME)
+DIST_TAR := dist/$(DIST_NAME).tar.gz
 
 # Prefer the system SDL2 development package; fall back to the bundled
 # SDL2 2.30.10 headers and the plain runtime library.
@@ -51,6 +55,27 @@ platform/%.o: platform/%.c
 
 clean:
 	rm -f $(OBJ) SETUP.o $(SETUP_PLAT) hocus-pocus hocus-setup
+	rm -rf dist
+
+# Reproducible binary release: sorted members, epoch mtimes, numeric root
+# ownership and gzip -n, so two runs on the same tree yield the same sha256.
+dist: all
+	rm -rf dist
+	mkdir -p $(DIST_DIR)/shareware $(DIST_DIR)/tools
+	install -m 0644 COPYING NOTICE README.md $(DIST_DIR)/
+	install -m 0755 hocus-pocus hocus-setup $(DIST_DIR)/
+	cp -R shareware/. $(DIST_DIR)/shareware/
+	install -m 0755 tools/test_levels.py tools/test_setup.py tools/test_paths.py tools/test_finale.py $(DIST_DIR)/tools/
+	chmod -R u=rwX,go=rX $(DIST_DIR)
+	chmod 0755 $(DIST_DIR)/hocus-pocus $(DIST_DIR)/hocus-setup $(DIST_DIR)/tools/test_*.py
+	LC_ALL=C tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - -C dist $(DIST_NAME) | gzip -n -9 > $(DIST_TAR)
+	cd dist && sha256sum $(DIST_NAME).tar.gz > SHA256SUMS
+
+dist-check: all
+	python3 tools/test_dist.py
+
+print-version:
+	@echo $(VERSION)
 
 # Headless checks: all nine Episode 1 levels (~3 min), hocus-setup save
 # round-trip, long-path regression, and full Episode 1 progression through
@@ -60,5 +85,6 @@ test: all
 	python3 tools/test_setup.py
 	python3 tools/test_paths.py
 	python3 tools/test_finale.py
+	python3 tools/test_dist.py
 
-.PHONY: all clean test
+.PHONY: all clean test dist dist-check print-version

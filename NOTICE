@@ -1,15 +1,43 @@
-Hocus Pocus — SDL2 / C11 port
+Hocus Pocus — SDL2 / C11 source port
 Copyright (C) 2026 Team Plunder
-Port changes licensed under GNU GPL-2.0-or-later (see COPYING).
 
-Based on the Hocus Pocus source code reconstruction by K1n9_Duk3 (2026),
-licensed under GNU GPL-2.0-or-later.
-Original game code Copyright (c) 1994 Apogee Software, Ltd. / Moonlite Software.
+LICENSING SCOPE
+
+Team Plunder's own additions to this repository — the SDL2/C11 platform
+layer, build system, tools, tests, documentation, and changes to the
+source tree — are licensed under GNU GPL-2.0-or-later (see COPYING).
+
+That license does not grant, and cannot grant, rights in the original
+Hocus Pocus game code, data, artwork, sounds, tables, strings, or
+trademarks.  Copyright (c) 1994 Apogee Software, Ltd. / Moonlite Software.
+All rights in the original game remain with their respective owners.
+
+RECONSTRUCTED SOURCE
+
+The game-logic files begin from the 2026 Hocus Pocus source
+reconstruction by K1n9_Duk3.  The reconstruction's own file headers carry
+GNU GPL-2.0-or-later notices from its author.  That notice covers only
+the author's original reconstruction work (comments, structure, new code
+and expression); it is not treated here as a relicensing of any
+Apogee/Moonlite-owned code.  To the extent a file contains material
+derived from the original 1994 game — including tables, strings, and
+game-logic constants — those portions remain the property of their
+respective owners and are included only as part of a compatible,
+source-available reconstruction for preservation and interoperability,
+not under GPL-2.0-or-later.
+
+SHAREWARE DATA
 
 Shareware data under shareware/:
 "Hocus Pocus" Copyright 1994 Apogee Software, Ltd.
-Distributed unmodified under the terms of shareware/VENDOR.DOC.
-Episode 1 shareware only.
+The files under shareware/ are byte-for-byte unmodified copies of the
+Episode 1 shareware release, distributed under the terms of
+shareware/VENDOR.DOC.  VENDOR.DOC governs those original files only; it
+does not authorize the modified port binaries or port source in this
+repository, and this project does not claim that it does.  Episode 1
+shareware only; no registered episodes are included.
+
+THIRD-PARTY COMPONENTS
 
 Bundled SDL2 headers under vendor/SDL2/:
 Copyright (C) 1997-2024 Sam Lantinga and contributors, zlib license
@@ -18,5 +46,5 @@ Copyright (C) 1997-2024 Sam Lantinga and contributors, zlib license
 VGA font data in platform/vga_font8x16.h derived from the Linux console
 font Lat15-VGA16 (GPL-2.0 with font embedding exception); see file header.
 
-This is an unofficial source port. Hocus Pocus, Apogee and the Apogee comet
+This is an unofficial source port.  Hocus Pocus, Apogee and the Apogee comet
 logo are trademarks of their respective owners.
